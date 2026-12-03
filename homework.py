@@ -229,7 +229,10 @@ def main():
             last_timestamp = update_timestamp(api_data, last_timestamp)
 
         except exceptions.PracticumAPIError as e:
-            msg = f"Ошибка API Практикума: {e}. Повторная попытка через 10 мин."
+            msg = (
+                f"Ошибка API Практикума: {e}. "
+                f"Повторная попытка через 10 мин."
+            )
             logging.error(msg)
             send_message(bot, msg)
 
