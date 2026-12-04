@@ -181,8 +181,9 @@ def send_message(bot: telebot.TeleBot, message: str) -> None:
 
 
 def process_homeworks(
-        bot: telebot.TeleBot, homeworks: List[Dict[str, Any]]
-    ) -> None:
+        bot: telebot.TeleBot,
+        homeworks: List[Dict[str, Any]]
+) -> None:
     """Обрабатывает список работ: парсит статусы и отправляет сообщения."""
     if not homeworks:
         logging.debug("В ответе API нет новых статусов или список работ пуст.")
