@@ -169,17 +169,22 @@ def send_message(bot: telebot.TeleBot, message: str) -> None:
     """Отправляет сообщение в Telegram через pyTelegramBotAPI."""
     try:
         bot.send_message(chat_id=TELEGRAM_CHAT_ID, text=message)
-        logging.debug(f"Сообщение успешно отправлено в чат {TELEGRAM_CHAT_ID}: {message[:100]}")
+        logging.debug(
+            f"Сообщение успешно отправлено в чат {TELEGRAM_CHAT_ID}: "
+            f"{message[:100]}"
+        )
     except Exception as e:
-        # Пробрасываем ошибку выше — её обработает main и залогирует как ERROR
-        logging.error(f"Не удалось отправить сообщение в Telegram: {e}", exc_info=True)
+        logging.error(
+            f"Не удалось отправить сообщение в Telegram: {e}", exc_info=True
+        )
         raise
 
 
-def process_homeworks(bot: telebot.TeleBot, homeworks: List[Dict[str, Any]]) -> None:
+def process_homeworks(
+        bot: telebot.TeleBot, homeworks: List[Dict[str, Any]]
+    ) -> None:
     """Обрабатывает список работ: парсит статусы и отправляет сообщения."""
     if not homeworks:
-        # Debug-логирование пустого списка допустимо: это не ошибка, а нормальный сценарий
         logging.debug("В ответе API нет новых статусов или список работ пуст.")
         return
 
@@ -214,7 +219,6 @@ def main():
         logging.critical("Критическая ошибка конфигурации. Остановка работы.")
         return
 
-    # Убрали комментарий: «Инициализация бота, которую ждут тесты»
     bot = telebot.TeleBot(token=TELEGRAM_TOKEN)
 
     logging.info("Бот запущен. Начинаем периодическую проверку статусов.")
@@ -229,7 +233,10 @@ def main():
             last_timestamp = update_timestamp(api_data, last_timestamp)
 
         except exceptions.PracticumAPIError as e:
-            msg = f"Ошибка API Практикума: {e}. Повторная попытка через 10 мин."
+            msg = (
+                f"Ошибка API Практикума: {e}. "
+                "Повторная попытка через 10 мин."
+            )
             logging.error(msg)
             send_message(bot, msg)
 
@@ -239,7 +246,6 @@ def main():
             send_message(bot, msg)
 
         except Exception as e:
-            # Сюда попадают ошибки отправки в Telegram и прочие непредвиденные сбои
             msg = f"Сбой в работе программы: {e}"
             logging.error(msg, exc_info=True)
             try:
@@ -249,7 +255,6 @@ def main():
                     f"Не удалось отправить сообщение об ошибке: {send_err}",
                     exc_info=True,
                 )
-            # Бот не останавливается — цикл продолжается
 
         time.sleep(RETRY_PERIOD)
 
