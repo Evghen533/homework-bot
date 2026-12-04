@@ -7,8 +7,8 @@ from http import HTTPStatus
 
 import requests
 from dotenv import load_dotenv
-import exceptions
 import telebot
+import exceptions
 
 load_dotenv()
 
@@ -146,20 +146,17 @@ def parse_status(work: dict) -> str:
     homework_name = work.get("homework_name")
 
     if status is None:
-        logging.error("У работы отсутствует статус.")
         raise exceptions.DataStructureError(
             "В данных работы отсутствует обязательный ключ 'status'"
         )
 
     if homework_name is None:
-        logging.error("У работы отсутствует название.")
         raise exceptions.DataStructureError(
             "В данных работы отсутствует обязательный ключ 'homework_name'"
         )
 
     verdict = HOMEWORK_VERDICTS.get(status)
     if verdict is None:
-        logging.error(f"Неизвестный статус: {status}")
         raise exceptions.UnknownStatusError(
             f"Статус '{status}' не задокументирован в API Практикума",
             received_status=status,
@@ -168,18 +165,21 @@ def parse_status(work: dict) -> str:
     return f'Изменился статус проверки работы "{homework_name}". {verdict}'
 
 
-def send_message(bot, message: str) -> None:
+def send_message(bot: telebot.TeleBot, message: str) -> None:
     """Отправляет сообщение в Telegram через pyTelegramBotAPI."""
     try:
         bot.send_message(chat_id=TELEGRAM_CHAT_ID, text=message)
-        logging.debug(f'Бот отправил сообщение: "{message}"')
+        logging.debug(f"Сообщение успешно отправлено в чат {TELEGRAM_CHAT_ID}: {message[:100]}")
     except Exception as e:
-        logging.error(f"Сбой при отправке сообщения в Telegram: {e}")
+        # Пробрасываем ошибку выше — её обработает main и залогирует как ERROR
+        logging.error(f"Не удалось отправить сообщение в Telegram: {e}", exc_info=True)
+        raise
 
 
-def process_homeworks(bot, homeworks: List[Dict[str, Any]]) -> None:
+def process_homeworks(bot: telebot.TeleBot, homeworks: List[Dict[str, Any]]) -> None:
     """Обрабатывает список работ: парсит статусы и отправляет сообщения."""
     if not homeworks:
+        # Debug-логирование пустого списка допустимо: это не ошибка, а нормальный сценарий
         logging.debug("В ответе API нет новых статусов или список работ пуст.")
         return
 
@@ -214,7 +214,7 @@ def main():
         logging.critical("Критическая ошибка конфигурации. Остановка работы.")
         return
 
-    # Инициализация бота, которую ждут тесты
+    # Убрали комментарий: «Инициализация бота, которую ждут тесты»
     bot = telebot.TeleBot(token=TELEGRAM_TOKEN)
 
     logging.info("Бот запущен. Начинаем периодическую проверку статусов.")
@@ -229,22 +229,27 @@ def main():
             last_timestamp = update_timestamp(api_data, last_timestamp)
 
         except exceptions.PracticumAPIError as e:
-            msg = (
-                f"Ошибка API Практикума: {e}. "
-                f"Повторная попытка через 10 мин."
-            )
+            msg = f"Ошибка API Практикума: {e}. Повторная попытка через 10 мин."
             logging.error(msg)
             send_message(bot, msg)
 
-        except TypeError as e:
+        except exceptions.DataStructureError as e:
             msg = f"Критическая ошибка структуры данных: {e}"
             logging.critical(msg)
             send_message(bot, msg)
 
         except Exception as e:
+            # Сюда попадают ошибки отправки в Telegram и прочие непредвиденные сбои
             msg = f"Сбой в работе программы: {e}"
-            logging.error(msg)
-            send_message(bot, msg)
+            logging.error(msg, exc_info=True)
+            try:
+                send_message(bot, msg)
+            except Exception as send_err:
+                logging.critical(
+                    f"Не удалось отправить сообщение об ошибке: {send_err}",
+                    exc_info=True,
+                )
+            # Бот не останавливается — цикл продолжается
 
         time.sleep(RETRY_PERIOD)
 
