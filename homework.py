@@ -1,13 +1,16 @@
-import os
-import time
+from http import HTTPStatus
+from typing import List, Dict, Any
+
 import logging
 import logging.handlers
-from typing import List, Dict, Any
-from http import HTTPStatus
+import os
+import sys
+import time
 
-import requests
 from dotenv import load_dotenv
+import requests
 import telebot
+
 import exceptions
 
 load_dotenv()
@@ -68,6 +71,7 @@ def check_tokens() -> bool:
             f'{", ".join(missing)}'
         )
         logging.critical(error_msg)
+        print(f"CRITICAL ERROR: {error_msg}", file=sys.stderr)
         return False
 
     logging.info("Все переменные окружения успешно загружены.")
@@ -166,7 +170,7 @@ def parse_status(work: dict) -> str:
 
 
 def send_message(bot: telebot.TeleBot, message: str) -> None:
-    """Отправляет сообщение в Telegram через pyTelegramBotAPI."""
+    """Отправляет сообщение в Telegram. Не выбрасывает исключения наружу."""
     try:
         bot.send_message(chat_id=TELEGRAM_CHAT_ID, text=message)
         logging.debug(
@@ -175,9 +179,9 @@ def send_message(bot: telebot.TeleBot, message: str) -> None:
         )
     except Exception as e:
         logging.error(
-            f"Не удалось отправить сообщение в Telegram: {e}", exc_info=True
+            f"Не удалось отправить сообщение в Telegram: {e}",
+            exc_info=True
         )
-        raise
 
 
 def process_homeworks(
@@ -249,13 +253,7 @@ def main():
         except Exception as e:
             msg = f"Сбой в работе программы: {e}"
             logging.error(msg, exc_info=True)
-            try:
-                send_message(bot, msg)
-            except Exception as send_err:
-                logging.critical(
-                    f"Не удалось отправить сообщение об ошибке: {send_err}",
-                    exc_info=True,
-                )
+            send_message(bot, msg)
 
         time.sleep(RETRY_PERIOD)
 
