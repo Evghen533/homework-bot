@@ -63,6 +63,7 @@ def check_tokens() -> bool:
     missing = [
         name
         for name, val in required_vars.items()
+        if not val
     ]
 
     if missing:
@@ -247,6 +248,7 @@ def main():
             send_message(bot, msg)
 
         finally:
+            # ✅ Этот блок выполнится всегда: и при успехе, и при любой ошибке
             time.sleep(RETRY_PERIOD)
 
 
