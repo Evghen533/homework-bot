@@ -10,6 +10,7 @@ import requests
 import telebot
 from dotenv import load_dotenv
 
+from exceptions import DataStructureError
 import exceptions
 
 load_dotenv()
@@ -123,7 +124,9 @@ def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         raise DataStructureError('Под ключом "homeworks" должен быть список')
 
     if "current_date" not in data:
-        raise DataStructureError('В ответе API отсутствует ключ "current_date"')
+        raise DataStructureError(
+            'В ответе API отсутствует ключ "current_date"'
+        )
 
     return homeworks
 
@@ -225,7 +228,10 @@ def main():
 
         except exceptions.PracticumAPIError as e:
             logging.error("Ошибка API Практикума: %s", e)
-            msg = f"Ошибка API Практикума: {e}. Повторная попытка через 10 мин."
+            msg = (
+                f"Ошибка API Практикума: {e}. "
+                "Повторная попытка через 10 мин."
+            )
             send_message(bot, msg)
 
         except exceptions.DataStructureError as e:
