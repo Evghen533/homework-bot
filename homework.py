@@ -114,17 +114,17 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
 def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Проверяет ответ API и возвращает список работ."""
     if not isinstance(data, dict):
-        raise DataStructureError("Ответ API не является словарем")
+        raise TypeError("Ответ API не является словарем")
 
     if "homeworks" not in data:
-        raise DataStructureError('В ответе API отсутствует ключ "homeworks"')
+        raise exceptions.DataStructureError('В ответе API отсутствует ключ "homeworks"')
 
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
-        raise DataStructureError('Под ключом "homeworks" должен быть список')
+        raise TypeError('Под ключом "homeworks" должен быть список')
 
     if "current_date" not in data:
-        raise DataStructureError(
+        raise exceptions.DataStructureError(
             'В ответе API отсутствует ключ "current_date"'
         )
 
@@ -244,7 +244,8 @@ def main():
             msg = f"Сбой в работе программы: {e}"
             send_message(bot, msg)
 
-        time.sleep(RETRY_PERIOD)
+        finally:
+            time.sleep(RETRY_PERIOD)
 
 
 if __name__ == "__main__":
