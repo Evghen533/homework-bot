@@ -1,15 +1,14 @@
-from http import HTTPStatus
-from typing import List, Dict, Any
-
 import logging
 import logging.handlers
 import os
 import sys
 import time
+from http import HTTPStatus
+from typing import List, Dict, Any
 
-from dotenv import load_dotenv
 import requests
 import telebot
+from dotenv import load_dotenv
 
 import exceptions
 
@@ -21,6 +20,7 @@ TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
 
 ENDPOINT = "https://practicum.yandex.ru/api/user_api/homework_statuses/"
 RETRY_PERIOD = 600  # 10 минут
+REQUEST_TIMEOUT = 10  # Время ожидания ответа от API в секундах
 
 HEADERS = {"Authorization": f"OAuth {PRACTICUM_TOKEN}"}
 
@@ -62,12 +62,11 @@ def check_tokens() -> bool:
     missing = [
         name
         for name, val in required_vars.items()
-        if not val or (isinstance(val, str) and not val.strip())
     ]
 
     if missing:
         error_msg = (
-            f'Отсутствует обязательная переменная окружения: '
+            'Отсутствует обязательная переменная окружения: '
             f'{", ".join(missing)}'
         )
         logging.critical(error_msg)
@@ -87,20 +86,15 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
             ENDPOINT,
             headers=HEADERS,
             params=params,
-            timeout=10,
+            timeout=REQUEST_TIMEOUT,
         )
     except requests.RequestException as e:
-        logging.error(f"Сбой при запросе к эндпоинту {ENDPOINT}: {e}")
         raise exceptions.PracticumAPIError(
             "Не удалось соединиться с API",
             endpoint=ENDPOINT,
         ) from e
 
     if response.status_code != HTTPStatus.OK:
-        logging.error(
-            f"Сбой в работе программы: Эндпоинт {ENDPOINT} недоступен. "
-            f"Код ответа API: {response.status_code}"
-        )
         raise exceptions.PracticumAPIError(
             "API недоступен",
             status_code=response.status_code,
@@ -110,7 +104,6 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
     try:
         return response.json()
     except ValueError as e:
-        logging.error(f"Ошибка парсинга JSON ответа от {ENDPOINT}: {e}")
         raise exceptions.PracticumAPIError(
             "Неверный формат ответа от API",
             endpoint=ENDPOINT,
@@ -120,31 +113,25 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
 def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Проверяет ответ API и возвращает список работ."""
     if not isinstance(data, dict):
-        logging.error("Ответ API не является словарем.")
-        raise TypeError("Ответ API не является словарем")
+        raise DataStructureError("Ответ API не является словарем")
 
     if "homeworks" not in data:
-        logging.error('В ответе API отсутствует ожидаемый ключ "homeworks".')
-        raise TypeError('В ответе API отсутствует ключ "homeworks"')
+        raise DataStructureError('В ответе API отсутствует ключ "homeworks"')
 
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
-        logging.error('Под ключом "homeworks" должен быть список.')
-        raise TypeError('Под ключом "homeworks" должен быть список')
+        raise DataStructureError('Под ключом "homeworks" должен быть список')
 
     if "current_date" not in data:
-        logging.error(
-            'В ответе API отсутствует ожидаемый ключ "current_date".'
-        )
-        raise TypeError('В ответе API отсутствует ключ "current_date"')
+        raise DataStructureError('В ответе API отсутствует ключ "current_date"')
 
     return homeworks
 
 
-def parse_status(work: dict) -> str:
+def parse_status(work: Dict[str, Any]) -> str:
     """Извлекает статус одной работы и возвращает сообщение для Telegram."""
     if not isinstance(work, dict):
-        raise TypeError("Ожидался словарь одной работы")
+        raise DataStructureError("Ожидался словарь одной работы")
 
     status = work.get("status")
     homework_name = work.get("homework_name")
@@ -225,7 +212,6 @@ def main():
         return
 
     bot = telebot.TeleBot(token=TELEGRAM_TOKEN)
-
     logging.info("Бот запущен. Начинаем периодическую проверку статусов.")
 
     last_timestamp = int(time.time())
@@ -238,21 +224,18 @@ def main():
             last_timestamp = update_timestamp(api_data, last_timestamp)
 
         except exceptions.PracticumAPIError as e:
-            msg = (
-                f"Ошибка API Практикума: {e}. "
-                "Повторная попытка через 10 мин."
-            )
-            logging.error(msg)
+            logging.error("Ошибка API Практикума: %s", e)
+            msg = f"Ошибка API Практикума: {e}. Повторная попытка через 10 мин."
             send_message(bot, msg)
 
         except exceptions.DataStructureError as e:
+            logging.critical("Критическая ошибка структуры данных: %s", e)
             msg = f"Критическая ошибка структуры данных: {e}"
-            logging.critical(msg)
             send_message(bot, msg)
 
         except Exception as e:
+            logging.exception("Сбой в работе программы: %s", e)
             msg = f"Сбой в работе программы: {e}"
-            logging.error(msg, exc_info=True)
             send_message(bot, msg)
 
         time.sleep(RETRY_PERIOD)
