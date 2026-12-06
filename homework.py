@@ -117,7 +117,9 @@ def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         raise TypeError("Ответ API не является словарем")
 
     if "homeworks" not in data:
-        raise exceptions.DataStructureError('В ответе API отсутствует ключ "homeworks"')
+        raise exceptions.DataStructureError(
+            'В ответе API отсутствует ключ "homeworks"'
+        )
 
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
