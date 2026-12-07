@@ -116,7 +116,7 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
 def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Проверяет ответ API и возвращает список работ."""
     if not isinstance(data, dict):
-        raise DataStructureError("Ответ API не является словарем")
+        raise TypeError("Ответ API не является словарем")
 
     if "homeworks" not in data:
         raise DataStructureError(
@@ -125,7 +125,7 @@ def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
-        raise DataStructureError('Под ключом "homeworks" должен быть список')
+        raise TypeError('Под ключом "homeworks" должен быть список')
 
     if "current_date" not in data:
         raise DataStructureError(
