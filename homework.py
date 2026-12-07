@@ -9,7 +9,11 @@ import requests
 import telebot
 from dotenv import load_dotenv
 
-from exceptions import DataStructureError, PracticumAPIError, UnknownStatusError
+from exceptions import (
+    DataStructureError,
+    PracticumAPIError,
+    UnknownStatusError
+)
 
 load_dotenv()
 
