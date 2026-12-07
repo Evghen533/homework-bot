@@ -1,7 +1,6 @@
 import logging
 import logging.handlers
 import os
-import sys
 import time
 from http import HTTPStatus
 from typing import List, Dict, Any
@@ -10,8 +9,7 @@ import requests
 import telebot
 from dotenv import load_dotenv
 
-from exceptions import DataStructureError
-import exceptions
+from exceptions import DataStructureError, PracticumAPIError, UnknownStatusError
 
 load_dotenv()
 
@@ -72,7 +70,6 @@ def check_tokens() -> bool:
             f'{", ".join(missing)}'
         )
         logging.critical(error_msg)
-        print(f"CRITICAL ERROR: {error_msg}", file=sys.stderr)
         return False
 
     logging.info("Все переменные окружения успешно загружены.")
@@ -91,13 +88,13 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
             timeout=REQUEST_TIMEOUT,
         )
     except requests.RequestException as e:
-        raise exceptions.PracticumAPIError(
+        raise PracticumAPIError(
             "Не удалось соединиться с API",
             endpoint=ENDPOINT,
         ) from e
 
     if response.status_code != HTTPStatus.OK:
-        raise exceptions.PracticumAPIError(
+        raise PracticumAPIError(
             "API недоступен",
             status_code=response.status_code,
             endpoint=ENDPOINT,
@@ -106,7 +103,7 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
     try:
         return response.json()
     except ValueError as e:
-        raise exceptions.PracticumAPIError(
+        raise PracticumAPIError(
             "Неверный формат ответа от API",
             endpoint=ENDPOINT,
         ) from e
@@ -115,19 +112,19 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
 def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Проверяет ответ API и возвращает список работ."""
     if not isinstance(data, dict):
-        raise TypeError("Ответ API не является словарем")
+        raise DataStructureError("Ответ API не является словарем")
 
     if "homeworks" not in data:
-        raise exceptions.DataStructureError(
+        raise DataStructureError(
             'В ответе API отсутствует ключ "homeworks"'
         )
 
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
-        raise TypeError('Под ключом "homeworks" должен быть список')
+        raise DataStructureError('Под ключом "homeworks" должен быть список')
 
     if "current_date" not in data:
-        raise exceptions.DataStructureError(
+        raise DataStructureError(
             'В ответе API отсутствует ключ "current_date"'
         )
 
@@ -143,18 +140,18 @@ def parse_status(work: Dict[str, Any]) -> str:
     homework_name = work.get("homework_name")
 
     if status is None:
-        raise exceptions.DataStructureError(
+        raise DataStructureError(
             "В данных работы отсутствует обязательный ключ 'status'"
         )
 
     if homework_name is None:
-        raise exceptions.DataStructureError(
+        raise DataStructureError(
             "В данных работы отсутствует обязательный ключ 'homework_name'"
         )
 
     verdict = HOMEWORK_VERDICTS.get(status)
     if verdict is None:
-        raise exceptions.UnknownStatusError(
+        raise UnknownStatusError(
             f"Статус '{status}' не задокументирован в API Практикума",
             received_status=status,
         )
@@ -183,7 +180,9 @@ def process_homeworks(
 ) -> None:
     """Обрабатывает список работ: парсит статусы и отправляет сообщения."""
     if not homeworks:
-        logging.debug("В ответе API нет новых статусов или список работ пуст.")
+        logging.debug(
+            "В ответе API нет новых статусов или список работ пуст."
+        )
         return
 
     for work in homeworks:
@@ -229,7 +228,7 @@ def main():
             process_homeworks(bot, homeworks)
             last_timestamp = update_timestamp(api_data, last_timestamp)
 
-        except exceptions.PracticumAPIError as e:
+        except PracticumAPIError as e:
             logging.error("Ошибка API Практикума: %s", e)
             msg = (
                 f"Ошибка API Практикума: {e}. "
@@ -237,7 +236,7 @@ def main():
             )
             send_message(bot, msg)
 
-        except exceptions.DataStructureError as e:
+        except DataStructureError as e:
             logging.critical("Критическая ошибка структуры данных: %s", e)
             msg = f"Критическая ошибка структуры данных: {e}"
             send_message(bot, msg)
@@ -248,7 +247,6 @@ def main():
             send_message(bot, msg)
 
         finally:
-            # ✅ Этот блок выполнится всегда: и при успехе, и при любой ошибке
             time.sleep(RETRY_PERIOD)
 
 
