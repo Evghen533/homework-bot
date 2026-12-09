@@ -126,7 +126,7 @@ def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
         err = 'homeworks не список, а {}'.format(type(homeworks).__name__)
-        raise DataStructureError(err)
+        raise TypeError(err)
 
     if "current_date" not in data:
         raise DataStructureError(
