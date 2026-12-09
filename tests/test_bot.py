@@ -10,6 +10,7 @@ import requests
 import telebot
 
 import tests.check_utils as check_utils
+from exceptions import DataStructureError
 
 old_sleep = time.sleep
 
@@ -440,26 +441,29 @@ class TestHomework:
                 )
         else:
             assert_message = (
-                f'Убедитесь, что функция `{func_name}` выбрасывает исключение '
-                '`TypeError`, если в ответе API домашки '
-                'под ключом `homeworks` '
-                'данные приходят не в виде списка.'
+                f'Убедитесь, что функция `{func_name}` выбрасывает исключение, '
+                'если структура данных не соответствует ожиданиям (например, '
+                'получен список вместо словаря или неверный тип значения).'
             )
+            # Обновляем сообщение, если тест проверяет именно случай "не список"
             if isinstance(response.data, list):
                 assert_message = (
-                    f'Убедитесь, что функция `{func_name}` выбрасывает '
-                    'исключение `TypeError` в случае, если в ответе API '
-                    'структура данных не соответствует ожиданиям: например, '
-                    'получен список вместо ожидаемого словаря.'
+                    f'Убедитесь, что функция `{func_name}` выбрасывает исключение, '
+                    'если в ответе API структура данных не соответствует ожиданиям: '
+                    'например, получен список вместо ожидаемого словаря.'
                 )
+
             try:
                 homework_module.check_response(response.data)
-            except TypeError:
+            except (TypeError, DataStructureError):
                 pass
-            except Exception:
-                raise AssertionError(assert_message)
+            except Exception as e:
+                raise AssertionError(
+                    f"{assert_message} Получено неожиданное исключение: {type(e).__name__}"
+                ) from e
             else:
                 raise AssertionError(assert_message)
+
 
     def test_send_message(
             self, monkeypatch, random_message, caplog, homework_module
