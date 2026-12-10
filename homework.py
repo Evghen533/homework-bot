@@ -116,7 +116,7 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
 def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Проверяет ответ API и возвращает список работ."""
     if not isinstance(data, dict):
-        raise DataStructureError("Ответ API не является словарем")
+        raise TypeError("Ответ API не является словарем")
 
     if "homeworks" not in data:
         raise DataStructureError(
@@ -126,7 +126,7 @@ def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
         err = 'homeworks не список, а {}'.format(type(homeworks).__name__)
-        raise DataStructureError(err)
+        raise TypeError(err)
 
     if "current_date" not in data:
         raise DataStructureError(
@@ -242,8 +242,8 @@ def main():
             send_message(bot, msg)
 
         except DataStructureError as e:
-            logging.critical("Критическая ошибка структуры данных: %s", e)
-            msg = f"Критическая ошибка структуры данных: {e}"
+            logging.error("Ошибка структуры данных API: %s", e)
+            msg = f"Ошибка структуры данных API: {e}"
             send_message(bot, msg)
 
         except Exception as e:
