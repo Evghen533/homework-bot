@@ -12,7 +12,8 @@ from dotenv import load_dotenv
 from exceptions import (
     DataStructureError,
     PracticumAPIError,
-    UnknownStatusError
+    UnknownStatusError,
+    InvalidResponseTypeError
 )
 
 load_dotenv()
@@ -116,7 +117,7 @@ def get_api_answer(timestamp: int) -> Dict[str, Any]:
 def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Проверяет ответ API и возвращает список работ."""
     if not isinstance(data, dict):
-        raise TypeError("Ответ API не является словарем")
+        raise InvalidResponseTypeError("Ответ API не является словарем")
 
     if "homeworks" not in data:
         raise DataStructureError(
@@ -126,12 +127,7 @@ def check_response(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     homeworks = data["homeworks"]
     if not isinstance(homeworks, list):
         err = 'homeworks не список, а {}'.format(type(homeworks).__name__)
-        raise TypeError(err)
-
-    if "current_date" not in data:
-        raise DataStructureError(
-            'В ответе API отсутствует ключ "current_date"'
-        )
+        raise InvalidResponseTypeError(err)
 
     return homeworks
 

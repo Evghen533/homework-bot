@@ -33,3 +33,7 @@ class UnknownStatusError(Exception):
         if self.received_status is not None:
             return f"{base_msg} (получен статус: {self.received_status})"
         return base_msg
+
+
+class InvalidResponseTypeError(TypeError):
+    """Исключение для неверного типа данных в ответе API."""
